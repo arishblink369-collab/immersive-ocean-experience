@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>OCEAN | IMMERSIVE EXPERIENCE</title>
+    <style>
+        :root { --c-dark: #000205; --c-light: #e0f7fa; --c-accent: #00bcd4; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: var(--c-dark); overflow: hidden; font-family: 'Helvetica Neue', sans-serif; color: var(--c-light); cursor: none; }
+        
+        #canvas-container { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+        #ui-layer { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 10; pointer-events: none; display: flex; flex-direction: column; justify-content: center; align-items: center; opacity: 0; transition: opacity 3s ease; }
+        #ui-layer.visible { opacity: 1; pointer-events: auto; }
+        
+        h1 { font-size: 8vw; font-weight: 100; letter-spacing: 2vw; text-transform: uppercase; margin-bottom: 1rem; text-shadow: 0 0 30px rgba(0, 188, 212, 0.4); transform: translateY(30px); opacity: 0; transition: all 2s cubic-bezier(0.19, 1, 0.22, 1); }
+        p.subtitle { font-size: 1.5vw; letter-spacing: 0.8vw; opacity: 0; transform: translateY(20px); transition: all 2s ease 0.5s; color: rgba(255,255,255,0.7); }
+        nav { margin-top: 5vh; display: flex; gap: 4vw; opacity: 0; transform: translateY(20px); transition: all 2s ease 1s; }
+        nav a { color: var(--c-light); text-decoration: none; font-size: 0.9rem; letter-spacing: 0.3rem; cursor: pointer; pointer-events: auto; position: relative; transition: color 0.3s; }
+        nav a:hover { color: var(--c-accent); text-shadow: 0 0 10px var(--c-accent); }
+        
+        #loader { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #000; z-index: 100; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: opacity 1.5s ease; }
+        #loader-text { font-size: 0.8rem; letter-spacing: 0.4rem; color: var(--c-accent); margin-bottom: 3rem; min-height: 1.2em; text-align: center; }
+        #start-btn { padding: 1.2rem 4rem; border: 1px solid rgba(0, 188, 212, 0.3); background: transparent; color: var(--c-accent); font-size: 1rem; letter-spacing: 0.6rem; cursor: pointer; opacity: 0; pointer-events: none; transition: all 0.6s; backdrop-filter: blur(5px); }
+        #start-btn:hover { background: rgba(0, 188, 212, 0.1); border-color: var(--c-accent); box-shadow: 0 0 30px rgba(0, 188, 212, 0.2); }
+        #start-btn.active { opacity: 1; pointer-events: auto; }
+
+        #cursor { position: fixed; width: 20px; height: 20px; border: 1px solid rgba(255,255,255,0.4); border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; z-index: 999; transition: width 0.3s, height 0.3s, background 0.3s; mix-blend-mode: difference; }
+        #audio-ctrl { position: fixed; bottom: 3rem; right: 3rem; z-index: 20; font-size: 0.7rem; letter-spacing: 0.2rem; cursor: pointer; opacity: 0.4; transition: opacity 0.3s; pointer-events: auto; }
+        #audio-ctrl:hover { opacity: 1; color: var(--c-accent); }
+
+        /* FINAL MESSAGE */
+        #final-message {
+            position: fixed;
+            bottom: 8vh;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 90%;
+            max-width: 800px;
+            text-align: center;
+            z-index: 11;
+            opacity: 0;
+            transition: opacity 4s ease;
+            pointer-events: none;
+        }
+        #final-message.visible { opacity: 1; }
+        #final-message p {
+            font-size: 1rem;
+            letter-spacing: 0.15rem;
+            color: rgba(224, 247, 250, 0.6);
+            line-height: 2.2;
+            font-weight: 200;
+            margin-bottom: 1rem;
+        }
+        #final-message .signature {
+            font-size: 0.7rem;
+            letter-spacing: 0.4rem;
+            color: rgba(0, 188, 212, 0.5);
+            margin-top: 2rem;
+            text-transform: uppercase;
+        }
+        #final-message .line {
+            width: 60px;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--c-accent), transparent);
+            margin: 1.5rem auto;
+            opacity: 0;
+            transform: scaleX(0);
+            transition: all 2s ease 1s;
+        }
+        #final-message.visible .line { opacity: 1; transform: scaleX(1); }
+        
+        .fade-in-line {
+            opacity: 0;
+            transform: translateY(15px);
+            transition: all 2s ease;
+        }
+        #final-message.visible .fade-in-line:nth-child(1) { opacity: 1; transform: translateY(0); transition-delay: 0.5s; }
+        #final-message.visible .fade-in-line:nth-child(2) { opacity: 1; transform: translateY(0); transition-delay: 1.5s; }
+        #final-message.visible .fade-in-line:nth-child(3) { opacity: 1; transform: translateY(0); transition-delay: 2.5s; }
+        #final-message.visible .fade-in-line:nth-child(5) { opacity: 1; transform: translateY(0); transition-delay: 3.5s; }
+    </style>
+    <script type="importmap">
+        { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/" } }
+    </script>
+</head>
+<body>
+    <div id="loader">
+        <div id="loader-text">INITIALIZING OCEAN</div>
+        <button id="start-btn">DESCEND</button>
+    </div>
+    <div id="canvas-container"></div>
+    <div id="cursor"></div>
+    <div id="ui-layer">
+        <h1>OCEAN</h1>
+        <p class="subtitle">NOTHING IS EVER TRULY STILL</p>
+        <nav><a href="#">EXPLORE</a><a href="#">ABOUT</a><a href="#">DEPTH</a><a href="#">CONTACT</a></nav>
+    </div>
+
+    <!-- FINAL MESSAGE -->
+    <div id="final-message">
+        <p class="fade-in-line">You have reached the bottom.</p>
+        <p class="fade-in-line">But the ocean has no end.</p>
+        <div class="line"></div>
+        <p class="fade-in-line">Every drop remembers the journey.<br>Every ripple carries a memory.<br>The abyss gazed back — and found you worthy.</p>
+        <div class="signature fade-in-line">— Thank you for descending with us —</div>
+    </div>
+
+    <div id="audio-ctrl">ENABLE AUDIO</div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+        import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+
+        class OceanAudio {
+            constructor() { this.ctx = null; this.master = null; this.enabled = false; }
+            init() {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AC();
+                this.master = this.ctx.createGain();
+                this.master.gain.value = 0.4;
+                this.master.connect(this.ctx.destination);
+                this.startAmbience();
+            }
+            toggle() {
+                if (!this.ctx) this.init();
+                if (this.ctx.state === 'suspended') { this.ctx.resume(); this.enabled = true; return true; }
+                else { this.ctx.suspend(); this.enabled = false; return false; }
+            }
+            startAmbience() {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine'; osc.frequency.value = 55;
+                const lfo = this.ctx.createOscillator(); lfo.frequency.value = 0.05;
+                const lfoG = this.ctx.createGain(); lfoG.gain.value = 100;
+                lfo.connect(lfoG); lfoG.connect(osc.frequency);
+                osc.connect(gain); gain.connect(this.master);
+                gain.gain.setValueAtTime(0, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.3, this.ctx.currentTime + 8);
+                osc.start(); lfo.start();
+                setInterval(() => {
+                    if(!this.enabled) return;
+                    const o = this.ctx.createOscillator(); const g = this.ctx.createGain();
+                    o.type = 'triangle';
+                    o.frequency.setValueAtTime(200 + Math.random()*100, this.ctx.currentTime);
+                    o.frequency.exponentialRampToValueAtTime(50, this.ctx.currentTime + 4);
+                    g.gain.setValueAtTime(0, this.ctx.currentTime);
+                    g.gain.linearRampToValueAtTime(0.1, this.ctx.currentTime + 1);
+                    g.gain.linearRampToValueAtTime(0, this.ctx.currentTime + 4);
+                    o.connect(g); g.connect(this.master);
+                    o.start(); o.stop(this.ctx.currentTime + 4);
+                }, 8000);
+            }
+            playDrop() {
+                if(!this.enabled) return;
+                const o = this.ctx.createOscillator(); const g = this.ctx.createGain();
+                o.frequency.setValueAtTime(1200, this.ctx.currentTime);
+                o.frequency.exponentialRampToValueAtTime(100, this.ctx.currentTime + 0.3);
+                g.gain.setValueAtTime(0.3, this.ctx.currentTime);
+                g.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.3);
+                o.connect(g); g.connect(this.master); o.start(); o.stop(this.ctx.currentTime + 0.3);
+            }
+        }
+        const audio = new OceanAudio();
+
+        const NOISE_GLSL = `vec3 mod289(vec3 x){return x-floor(x*(1./289.))*289.;}vec4 mod289(vec4 x){return x-floor(x*(1./289.))*289.;}vec4 permute(vec4 x){return mod289(((x*34.)+1.)*x);}vec4 taylorInvSqrt(vec4 r){return 1.79284291400159-.85373472095314*r;}float snoise(vec3 v){const vec2 C=vec2(1./6.,1./3.);const vec4 D=vec4(0.,.5,1.,2.);vec3 i=floor(v+dot(v,C.yyy));vec3 x0=v-i+dot(i,C.xxx);vec3 g=step(x0.yzx,x0.xyz);vec3 l=1.-g;vec3 i1=min(g.xyz,l.zxy);vec3 i2=max(g.xyz,l.zxy);vec3 x1=x0-i1+C.xxx;vec3 x2=x0-i2+C.yyy;vec3 x3=x0-D.yyy;i=mod289(i);vec4 p=permute(permute(permute(i.z+vec4(0.,i1.z,i2.z,1.))+i.y+vec4(0.,i1.y,i2.y,1.))+i.x+vec4(0.,i1.x,i2.x,1.));float n_=.142857142857;vec3 ns=n_*D.wyz-D.xzx;vec4 j=p-49.*floor(p*ns.z*ns.z);vec4 x_=floor(j*ns.z);vec4 y_=floor(j-7.*x_);vec4 x=x_*ns.x+ns.yyyy;vec4 y=y_*ns.x+ns.yyyy;vec4 h=1.-abs(x)-abs(y);vec4 b0=vec4(x.xy,y.xy);vec4 b1=vec4(x.zw,y.zw);vec4 s0=floor(b0)*2.+1.;vec4 s1=floor(b1)*2.+1.;vec4 sh=-step(h,vec4(0.));vec4 a0=b0.xzyw+s0.xzyw*sh.xxyy;vec4 a1=b1.xzyw+s1.xzyw*sh.zzww;vec3 p0=vec3(a0.xy,h.x);vec3 p1=vec3(a0.zw,h.y);vec3 p2=vec3(a1.xy,h.z);vec3 p3=vec3(a1.zw,h.w);vec4 norm=taylorInvSqrt(vec4(dot(p0,p0),dot(p1,p1),dot(p2,p2),dot(p3,p3)));p0*=norm.x;p1*=norm.y;p2*=norm.z;p3*=norm.w;vec4 m=max(.6-vec4(dot(x0,x0),dot(x1,x1),dot(x2,x2),dot(x3,x3)),0.);m=m*m;return 42.*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));}`;
+
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x000205, 0.015);
+        const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.1, 2000);
+        camera.position.set(0, 5, 15);
+        const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+        renderer.setSize(innerWidth, innerHeight);
+        renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+        const composer = new EffectComposer(renderer);
+        composer.addPass(new RenderPass(scene, camera));
+        const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 1.2, 0.5, 0.3);
+        composer.addPass(bloom);
+        
+        const DistortShader = {
+            uniforms: { tDiffuse: {value:null}, uTime: {value:0}, uRipple: {value:0}, uCollapse: {value:0} },
+            vertexShader: `varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+            fragmentShader: `uniform sampler2D tDiffuse;uniform float uTime,uRipple,uCollapse;varying vec2 vUv;void main(){vec2 uv=vUv;if(uCollapse>0.){vec2 d=uv-.5;float a=atan(d.y,d.x)+uCollapse*5.*(1.-length(d));float r=length(d)*(1.-uCollapse*.9);uv=vec2(cos(a),sin(a))*r+.5;}if(uRipple>0.){float d=distance(uv,vec2(.5));uv+=normalize(uv-.5)*sin(d*50.-uTime*10.)*.02*uRipple*(1.-smoothstep(0.,.5,d));}float ab=.002+uCollapse*.03;float r=texture2D(tDiffuse,uv+vec2(ab,0.)).r;float g=texture2D(tDiffuse,uv).g;float b=texture2D(tDiffuse,uv-vec2(ab,0.)).b;gl_FragColor=vec4(r,g,b,1.);}`
+        };
+        const distortPass = new ShaderPass(DistortShader);
+        composer.addPass(distortPass);
+
+        const STATE = { phase: 'LOADING', time: 0, mouse: new THREE.Vector2(), collapse: 0 };
+
+        const dropMat = new THREE.ShaderMaterial({
+            uniforms: { uTime: {value:0} },
+            vertexShader: `${NOISE_GLSL} uniform float uTime; varying vec3 vNorm; void main(){ vNorm=normal; vec3 p=position+normal*snoise(position*3.+uTime)*.1; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }`,
+            fragmentShader: `varying vec3 vNorm; void main(){ float f=pow(1.-dot(vNorm,vec3(0,0,1)),3.); gl_FragColor=vec4(vec3(.0,.6,.9)+f,0.9); }`,
+            transparent: true
+        });
+        const waterDrop = new THREE.Mesh(new THREE.SphereGeometry(0.5,64,64), dropMat);
+        waterDrop.position.y = 8;
+        scene.add(waterDrop);
+
+        const oceanMat = new THREE.ShaderMaterial({
+            uniforms: { uTime: {value:0}, uMouse: {value:new THREE.Vector2()} },
+            vertexShader: `${NOISE_GLSL} uniform float uTime; uniform vec2 uMouse; varying float vElev; void main(){ vec3 p=position; float n=snoise(vec3(p.x*.1+uTime*.2,p.y*.1,uTime*.1))*2.; float d=distance(uv,uMouse); n+=sin(d*50.-uTime*5.)*exp(-d*5.)*.5; p.z+=n; vElev=n; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }`,
+            fragmentShader: `varying float vElev; void main(){ vec3 c=mix(vec3(.0,.1,.2),vec3(.0,.4,.6),smoothstep(-1.,2.,vElev)); c+=smoothstep(1.5,2.,vElev)*.8; gl_FragColor=vec4(c,0.95); }`,
+            transparent: true, side: THREE.DoubleSide
+        });
+        const ocean = new THREE.Mesh(new THREE.PlaneGeometry(300,300,200,200), oceanMat);
+        ocean.rotation.x = -Math.PI/2; ocean.visible = false;
+        scene.add(ocean);
+
+        const pCount = 20000;
+        const pGeo = new THREE.BufferGeometry();
+        const pPos = new Float32Array(pCount*3);
+        const pSize = new Float32Array(pCount);
+        for(let i=0;i<pCount;i++){ pPos[i*3]=(Math.random()-.5)*150; pPos[i*3+1]=(Math.random()-.5)*150; pPos[i*3+2]=(Math.random()-.5)*150; pSize[i]=Math.random(); }
+        pGeo.setAttribute('position', new THREE.BufferAttribute(pPos,3));
+        pGeo.setAttribute('aSize', new THREE.BufferAttribute(pSize,1));
+        const pMat = new THREE.ShaderMaterial({
+            uniforms: { uTime:{value:0}, uCollapse:{value:0} },
+            vertexShader: `attribute float aSize; uniform float uTime, uCollapse; varying float vA; void main(){ vec3 p=position; p.y+=mod(uTime*.5+p.x,150.)-75.; if(uCollapse>0.){ vec3 d=-p; float a=uCollapse*10./(length(d)+1.); float c=cos(a),s=sin(a); p.xz=mat2(c,-s,s,c)*p.xz; p+=normalize(d)*uCollapse*length(d)*.9; } vec4 mv=modelViewMatrix*vec4(p,1.); gl_PointSize=aSize*(250./-mv.z); gl_Position=projectionMatrix*mv; vA=smoothstep(150.,10.,-mv.z)*(1.-uCollapse); }`,
+            fragmentShader: `varying float vA; void main(){ float d=length(gl_PointCoord-.5); if(d>.5)discard; gl_FragColor=vec4(1.,1.,1.,exp(-d*6.)*vA); }`,
+            transparent:true, depthWrite:false, blending:THREE.AdditiveBlending
+        });
+        const particles = new THREE.Points(pGeo, pMat);
+        scene.add(particles);
+
+        const fishCount = 100;
+        const fishGeo = new THREE.ConeGeometry(0.15, 0.6, 5); fishGeo.rotateX(Math.PI/2);
+        const fishMat = new THREE.MeshBasicMaterial({ color: 0x001133 });
+        const fishMesh = new THREE.InstancedMesh(fishGeo, fishMat, fishCount);
+        const dummy = new THREE.Object3D();
+        const fishData = [];
+        for(let i=0;i<fishCount;i++){
+            fishData.push({ pos: new THREE.Vector3((Math.random()-.5)*80, -30-Math.random()*40, (Math.random()-.5)*80), vel: new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).normalize().multiplyScalar(0.08) });
+            dummy.position.copy(fishData[i].pos); dummy.updateMatrix(); fishMesh.setMatrixAt(i,dummy.matrix);
+        }
+        const lureGeo = new THREE.BufferGeometry();
+        const lurePos = new Float32Array(fishCount*3);
+        lureGeo.setAttribute('position', new THREE.BufferAttribute(lurePos,3));
+        const lureMat = new THREE.PointsMaterial({ color:0x00ffff, size:0.4, transparent:true, opacity:0.8, blending:THREE.AdditiveBlending });
+        const lures = new THREE.Points(lureGeo, lureMat);
+        scene.add(fishMesh); scene.add(lures);
+
+        const hGeo = new THREE.BufferGeometry();
+        const hPos = [];
+        for(let i=0;i<4000;i++){
+            const t=Math.random()*Math.PI*2;
+            let x=16*Math.pow(Math.sin(t),3);
+            let y=13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t);
+            hPos.push(x*.25+(Math.random()-.5)*.5, y*.25+(Math.random()-.5)*.5, (Math.random()-.5)*3);
+        }
+        hGeo.setAttribute('position', new THREE.Float32BufferAttribute(hPos,3));
+        const heart = new THREE.Points(hGeo, new THREE.PointsMaterial({ color:0x00ffcc, size:0.15, transparent:true, opacity:0, blending:THREE.AdditiveBlending }));
+        heart.position.set(0,-15,-30);
+        scene.add(heart);
+
+        const clock = new THREE.Clock();
+        const lerp = (a,b,t) => a*(1-t)+b*t;
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(clock.getDelta(), 0.1);
+            STATE.time += dt;
+
+            dropMat.uniforms.uTime.value = STATE.time;
+            oceanMat.uniforms.uTime.value = STATE.time;
+            pMat.uniforms.uTime.value = STATE.time;
+            distortPass.uniforms.uTime.value = STATE.time;
+            pMat.uniforms.uCollapse.value = STATE.collapse;
+            distortPass.uniforms.uCollapse.value = STATE.collapse;
+
+            switch(STATE.phase) {
+                case 'DROP':
+                    waterDrop.position.y -= dt * 3;
+                    camera.position.z = lerp(camera.position.z, 8, dt);
+                    camera.lookAt(waterDrop.position);
+                    if(waterDrop.position.y < 0) { STATE.phase='IMPACT'; audio.playDrop(); distortPass.uniforms.uRipple.value=1; setTimeout(()=>STATE.phase='SURFACE',1000); }
+                    break;
+                case 'IMPACT': distortPass.uniforms.uRipple.value=Math.max(0,distortPass.uniforms.uRipple.value-dt); break;
+                case 'SURFACE':
+                    waterDrop.visible=false; ocean.visible=true;
+                    camera.position.y=lerp(camera.position.y,6,dt*.5); camera.position.z=lerp(camera.position.z,25,dt*.5); camera.rotation.x=lerp(camera.rotation.x,-.5,dt);
+                    if(Math.abs(camera.position.y-6)<0.2) STATE.phase='DESCENT';
+                    break;
+                case 'DESCENT':
+                    camera.position.y=lerp(camera.position.y,-20,dt*.3); camera.rotation.x=lerp(camera.rotation.x,0,dt);
+                    scene.fog.density=lerp(scene.fog.density,0.04,dt);
+                    if(camera.position.y<-15) STATE.phase='ABYSS';
+                    break;
+                case 'ABYSS':
+                    scene.fog.color.lerp(new THREE.Color(0x000000), dt*.5); scene.fog.density=lerp(scene.fog.density,0.07,dt);
+                    const lp = lures.geometry.attributes.position.array;
+                    for(let i=0;i<fishCount;i++){
+                        const f=fishData[i]; f.pos.add(f.vel);
+                        if(f.pos.length()>60) f.vel.negate();
+                        dummy.position.copy(f.pos); dummy.lookAt(f.pos.clone().add(f.vel)); dummy.updateMatrix();
+                        fishMesh.setMatrixAt(i,dummy.matrix);
+                        lp[i*3]=f.pos.x; lp[i*3+1]=f.pos.y+0.5; lp[i*3+2]=f.pos.z; 
+                    }
+                    fishMesh.instanceMatrix.needsUpdate=true; lures.geometry.attributes.position.needsUpdate=true;
+                    if(STATE.time>25) STATE.phase='HEART';
+                    break;
+                case 'HEART':
+                    heart.material.opacity=lerp(heart.material.opacity,0.9,dt);
+                    heart.rotation.y=Math.sin(STATE.time*.2)*.2;
+                    const s=1+Math.sin(STATE.time*2)*.05; heart.scale.set(s,s,s);
+                    camera.position.z=lerp(camera.position.z,15,dt); camera.lookAt(heart.position);
+                    if(STATE.time>35) STATE.phase='COLLAPSE';
+                    break;
+                case 'COLLAPSE':
+                    STATE.collapse=lerp(STATE.collapse,1,dt*.5);
+                    camera.position.z=lerp(camera.position.z,0.1,dt); bloom.strength=lerp(bloom.strength,4,dt);
+                    if(STATE.collapse>.99) { STATE.phase='REVEAL'; ocean.visible=false; heart.visible=false; particles.visible=false; fishMesh.visible=false; lures.visible=false; waterDrop.visible=true; waterDrop.position.set(0,0,0); waterDrop.scale.set(.1,.1,.1); scene.fog.density=0; bloom.strength=1; }
+                    break;
+                case 'REVEAL':
+                    waterDrop.scale.multiplyScalar(1+dt*6);
+                    if(waterDrop.scale.x>25) { 
+                        waterDrop.visible=false; 
+                        document.getElementById('ui-layer').classList.add('visible'); 
+                        document.body.style.cursor='auto'; 
+                        // Show final message after a short delay
+                        setTimeout(() => {
+                            document.getElementById('final-message').classList.add('visible');
+                        }, 2500);
+                        STATE.phase = 'COMPLETE';
+                    }
+                    break;
+            }
+            composer.render();
+        }
+
+        window.addEventListener('resize', () => { camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); composer.setSize(innerWidth,innerHeight); });
+        window.addEventListener('mousemove', e => { 
+            STATE.mouse.set((e.clientX/innerWidth)*2-1, -(e.clientY/innerHeight)*2+1);
+            const c=document.getElementById('cursor'); c.style.left=e.clientX+'px'; c.style.top=e.clientY+'px';
+            oceanMat.uniforms.uMouse.value.set(STATE.mouse.x*.5+.5, STATE.mouse.y*.5+.5);
+        });
+        window.addEventListener('mousedown', () => { document.getElementById('cursor').style.transform='translate(-50%,-50%) scale(0.5)'; if(STATE.phase.includes('SURFACE')||STATE.phase==='ABYSS') distortPass.uniforms.uRipple.value=1; });
+        window.addEventListener('mouseup', () => document.getElementById('cursor').style.transform='translate(-50%,-50%) scale(1)');
+
+        const steps=["CALIBRATING CURRENT","GENERATING DEPTH","SIMULATING BIOLUMINESCENCE","ENTERING ABYSS"];
+        let s=0; const li=setInterval(()=>{ if(s<steps.length){document.getElementById('loader-text').innerText=steps[s];s++;}else{clearInterval(li);document.getElementById('loader-text').innerText="READY";document.getElementById('start-btn').classList.add('active');}},800);
+        
+        document.getElementById('start-btn').addEventListener('click', () => {
+            audio.init(); document.getElementById('loader').style.opacity=0; setTimeout(()=>document.getElementById('loader').remove(),1500); STATE.phase='DROP'; animate();
+        });
+        
+        document.getElementById('audio-ctrl').addEventListener('click', e => {
+            const on = audio.toggle(); e.target.innerText = on ? "MUTE AUDIO" : "ENABLE AUDIO";
+        });
+    </script>
+</body>
+</html>
